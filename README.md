@@ -1,6 +1,6 @@
 # NavQ Plus CAN Sender
 
-Interactive CLI tool for sending CAN/CAN FD messages from an NXP NavQ Plus board. Load a DBC file, browse messages, set signal values, and send single-shot or periodic frames.
+Interactive CLI tool for sending classical CAN messages from an NXP NavQ Plus board. Load a DBC file, browse messages, set signal values, and send single-shot or periodic frames.
 
 ## Hardware
 
@@ -16,11 +16,8 @@ The NavQ Plus has two CAN interfaces with TJA1463 SIC PHY transceivers:
 ### 1. Bring up the CAN interface
 
 ```bash
-# Classic CAN at 500 kbit/s
 sudo ip link set can0 up type can bitrate 500000
-
-# CAN FD at 500k nominal / 2M data
-sudo ip link set can0 up type can bitrate 500000 dbitrate 2000000 fd on
+sudo ip link set can1 up type can bitrate 500000
 ```
 
 To bring the interface down:
@@ -46,7 +43,7 @@ python3 can_sender.py
 The interactive menu lets you:
 
 1. **Load DBC file** — Parse a `.dbc` file to get message and signal definitions
-2. **Select CAN interface** — Choose `can0`, `can1`, `vcan0`, or custom; toggle CAN FD; set bitrates
+2. **Select CAN interface** — Choose `can0`, `can1`, `vcan0`, or custom; set bitrate
 3. **Browse messages** — List all messages from the DBC, view signal details (range, unit, choices)
 4. **Send message** — Pick a DBC message, enter signal values, send single-shot or periodic
 5. **Manage periodic sends** — List active cyclic sends, stop or modify data on the fly

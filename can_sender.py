@@ -27,9 +27,7 @@ class CANSenderApp:
         self.dbc_path = None
         self.bus = None
         self.channel = "can0"
-        self.fd = True
         self.bitrate = 500000
-        self.dbitrate = 2000000
         self.periodic_tasks = {}  # label -> {task, arb_id, data, period, msg_name}
 
     # ── Bus Management ───────────────────────────────────────────────
@@ -42,21 +40,15 @@ class CANSenderApp:
         try:
             self.bus = setup_bus(
                 channel=self.channel,
-                fd=self.fd,
                 bitrate=self.bitrate,
-                dbitrate=self.dbitrate,
             )
-            print(f"\n  Connected to {self.channel} (FD: {'on' if self.fd else 'off'})")
+            print(f"\n  Connected to {self.channel}")
         except (can.CanError, OSError) as e:
             self.bus = None
             print(f"\n  ERROR: Could not open {self.channel}: {e}")
             print(f"  Make sure the interface is up:")
-            if self.fd:
-                print(f"    sudo ip link set {self.channel} up type can "
-                      f"bitrate {self.bitrate} dbitrate {self.dbitrate} fd on")
-            else:
-                print(f"    sudo ip link set {self.channel} up type can "
-                      f"bitrate {self.bitrate}")
+            print(f"    sudo ip link set {self.channel} up type can "
+                  f"bitrate {self.bitrate}")
 
     def _ensure_bus(self):
         """Check that bus is connected, prompt to connect if not."""
@@ -86,8 +78,7 @@ class CANSenderApp:
     # ── Interface Configuration ──────────────────────────────────────
 
     def menu_select_interface(self):
-        print(f"\n  Current: {self.channel} | FD: {'on' if self.fd else 'off'} "
-              f"| Bitrate: {self.bitrate} | Data bitrate: {self.dbitrate}")
+        print(f"\n  Current: {self.channel} | Bitrate: {self.bitrate}")
         print()
         print("  1. can0")
         print("  2. can1")
@@ -105,26 +96,12 @@ class CANSenderApp:
         else:
             self.channel = "can0"
 
-        fd_choice = input(f"  Enable CAN FD? (y/n) [{'y' if self.fd else 'n'}]: ").strip().lower()
-        if fd_choice == "y":
-            self.fd = True
-        elif fd_choice == "n":
-            self.fd = False
-
-        br = input(f"  Nominal bitrate [{self.bitrate}]: ").strip()
+        br = input(f"  Bitrate [{self.bitrate}]: ").strip()
         if br:
             try:
                 self.bitrate = int(br)
             except ValueError:
                 print("  Invalid bitrate, keeping current value.")
-
-        if self.fd:
-            dbr = input(f"  Data bitrate [{self.dbitrate}]: ").strip()
-            if dbr:
-                try:
-                    self.dbitrate = int(dbr)
-                except ValueError:
-                    print("  Invalid data bitrate, keeping current value.")
 
         self.connect_bus()
 
@@ -247,7 +224,7 @@ class CANSenderApp:
         if mode in ("s", ""):
             try:
                 send_message(self.bus, details["id"], data,
-                             is_fd=self.fd, is_extended=details["is_extended"])
+                             is_extended=details["is_extended"])
                 print(f"  Sent {details['id_hex']} [{data.hex(' ')}]")
             except can.CanError as e:
                 print(f"  Send failed: {e}")
@@ -258,7 +235,7 @@ class CANSenderApp:
         elif mode == "b":
             try:
                 send_message(self.bus, details["id"], data,
-                             is_fd=self.fd, is_extended=details["is_extended"])
+                             is_extended=details["is_extended"])
                 print(f"  Sent single: {details['id_hex']} [{data.hex(' ')}]")
             except can.CanError as e:
                 print(f"  Single send failed: {e}")
@@ -274,7 +251,7 @@ class CANSenderApp:
 
         try:
             task = send_periodic(self.bus, details["id"], data,
-                                 period_s, is_fd=self.fd,
+                                 period_s,
                                  is_extended=details["is_extended"])
             label = f"{msg_name} ({details['id_hex']}) @ {period_ms}ms"
             self.periodic_tasks[label] = {
@@ -373,7 +350,7 @@ class CANSenderApp:
 
         try:
             modify_periodic(info["task"], info["arb_id"], new_data,
-                            is_fd=self.fd, is_extended=info["is_extended"])
+                            is_extended=info["is_extended"])
             info["data"] = new_data
             print(f"  Updated data: [{new_data.hex(' ')}]")
         except Exception as e:
@@ -424,7 +401,7 @@ class CANSenderApp:
                 period_ms = 100
             try:
                 task = send_periodic(self.bus, arb_id, data,
-                                     period_ms / 1000.0, is_fd=self.fd,
+                                     period_ms / 1000.0,
                                      is_extended=ext)
                 label = f"RAW 0x{arb_id:03X} @ {period_ms}ms"
                 self.periodic_tasks[label] = {
@@ -440,7 +417,7 @@ class CANSenderApp:
                 print(f"  Periodic send failed: {e}")
         else:
             try:
-                send_message(self.bus, arb_id, data, is_fd=self.fd, is_extended=ext)
+                send_message(self.bus, arb_id, data, is_extended=ext)
                 print(f"  Sent 0x{arb_id:03X} [{data.hex(' ')}]")
             except can.CanError as e:
                 print(f"  Send failed: {e}")
@@ -457,8 +434,7 @@ class CANSenderApp:
 
         while True:
             dbc_status = os.path.basename(self.dbc_path) if self.dbc_path else "none"
-            bus_status = (f"{self.channel} (FD: {'on' if self.fd else 'off'})"
-                          if self.bus else "not connected")
+            bus_status = self.channel if self.bus else "not connected"
             periodic_count = len(self.periodic_tasks)
 
             print(f"\n  DBC: {dbc_status}  |  Bus: {bus_status}  |  "
